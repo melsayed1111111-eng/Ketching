@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:;base64,iVBORw0KGgo="> <!-- حل مشكلة favicon 404 -->
+
+    <title>شيف الذكاء الاصطناعي العالمي</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #27ae60;
+            --bg: #f4f7f6;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: var(--bg);
+            margin: 0;
+            text-align: center;
+        }
+
+        header {
+            background: white;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .container {
+            max-width: 800px;
+            margin: auto;
+            padding: 20px;
+        }
+
+        .search-box {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.05);
+        }
+
+        input {
+            width: 80%;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 30px;
+            font-size: 1rem;
+            outline: none;
+            margin-bottom: 15px;
+        }
+
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .recipe-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+            text-align: right;
+        }
+
+        .card img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+        }
+
+        .card-content {
+            padding: 15px;
+        }
+
+        .loading {
+            display: none;
+            margin: 20px;
+            color: var(--primary);
+            font-weight: bold;
+        }
+
+        .ad-placeholder {
+            background: #fff3e0;
+            padding: 10px;
+            margin: 15px 0;
+            border: 1px dashed #ffa000;
+            border-radius: 10px;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>🤖 شيف الذكاء الاصطناعي الفوري</h1>
+        <p>اكتب المكونات بالعربي وسأبحث لك في كل مطابخ العالم</p>
+    </header>
+
+    <div class="container">
+        <div class="ad-placeholder">إعلان أدسينس - موضع علوي</div>
+
+        <div class="search-box">
+            <input type="text" id="userInput" placeholder="مثلاً: فراخ، أرز، بصل">
+            <br>
+            <button onclick="smartSearch()">اسأل الشيف الآن</button>
+        </div>
+
+        <div id="loader" class="loading">⏳ جاري الترجمة والبحث في وصفات العالم...</div>
+
+        <div id="results" class="recipe-grid"></div>
+
+        <div class="ad-placeholder">إعلان أدسينس - موضع سفلي</div>
+    </div>
+
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+    <script>
+        // إعدادات Firebase الخاصة بك
+        const firebaseConfig = {
+            apiKey: "AIzaSyCL8XgZe7ddtI8U6OrobxRTvJ0l0jui8WI",
+            authDomain: "internet-services-abee9.firebaseapp.com",
+            databaseURL: "https://internet-services-abee9-default-rtdb.firebaseio.com",
+            projectId: "internet-services-abee9",
+            storageBucket: "internet-services-abee9.firebasestorage.app",
+            messagingSenderId: "835444817945",
+            appId: "1:835444817945:web:96a5bf8b1eb7b061026a88"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // دالة للترجمة التلقائية (من العربي للإنجليزي) بدون مفتاح API
+        async function translateToEnglish(text) {
+            try {
+                const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ar|en`);
+                const data = await res.json();
+                return data.responseData.translatedText;
+            } catch (e) {
+                return text; // في حال فشل الترجمة نرسل النص كما هو
+            }
+        }
+
+        async function smartSearch() {
+            const input = document.getElementById('userInput').value;
+            const loader = document.getElementById('loader');
+            const resultsDiv = document.getElementById('results');
+
+            if (!input) return alert("أدخل المكونات أولاً!");
+
+            loader.style.display = "block";
+            resultsDiv.innerHTML = "";
+
+            // 1. ترجمة المدخلات للعثور على نتائج عالمية
+            const translatedQuery = await translateToEnglish(input);
+
+            // 2. تسجيل العملية في Firebase
+            db.ref('ai_requests/').push({ original: input, translated: translatedQuery, date: new Date().toISOString() });
+
+            // 3. طلب الوصفات من API Edamam
+            const APP_ID = "4901f654";
+            const APP_KEY = "9634e94f1345464525f0a0505106d338";
+
+            try {
+                const url = `https://api.edamam.com/search?q=${encodeURIComponent(translatedQuery)}&app_id=${APP_ID}&app_key=${APP_KEY}&from=0&to=10`;
+                const response = await fetch(url);
+                const data = await response.json();
+
+                loader.style.display = "none";
+
+                if (data.hits && data.hits.length > 0) {
+                    data.hits.forEach(hit => {
+                        const r = hit.recipe;
+                        resultsDiv.innerHTML += `
+                        <div class="card">
+                            <img src="${r.image}" alt="${r.label}">
+                            <div class="card-content">
+                                <h3 style="color:#27ae60; font-size:1.1rem;">${r.label}</h3>
+                                <p style="font-size:0.8rem; color:#666;">المكونات: ${r.ingredientLines.length} أصناف</p>
+                                <a href="${r.url}" target="_blank" style="text-decoration:none; color:#e67e22; font-weight:bold;">طريقة التحضير ←</a>
+                            </div>
+                        </div>
+                    `;
+                    });
+                } else {
+                    resultsDiv.innerHTML = "<p>لم أجد وصفات لهذه المكونات، جرب كلمات أبسط!</p>";
+                }
+            } catch (error) {
+                loader.style.display = "none";
+                alert("خطأ في الاتصال بالسيرفر، جرب مرة أخرى.");
+            }
+        }
+    </script>
+</body>
+
+</html>
